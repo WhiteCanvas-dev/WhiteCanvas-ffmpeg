@@ -6,7 +6,12 @@
 #   libwebp (BSD-3-Clause)      WebP output (thumbnails, sprites, contact sheets)
 #   dav1d (BSD-2-Clause)        AV1 decoding
 #   zlib (zlib)                 PNG and other deflate data
-#   nv-codec-headers (MIT)      NVIDIA decoding (headers only; the driver is loaded at run time)
+#   nv-codec-headers (MIT)      NVIDIA decoding and encoding (headers only; the driver is loaded at run time)
+#   AMF headers (MIT)           AMD encoding (headers only; the driver is loaded at run time)
+#
+# H.264 / HEVC encoding uses only what Windows or the GPU driver provides (x264 / x265 are GPL and are not used):
+#   Media Foundation (h264_mf, hevc_mf; part of Windows, uses the GPU's encoder when there is one),
+#   NVENC (h264_nvenc, hevc_nvenc), AMF (h264_amf, hevc_amf). AAC uses FFmpeg's built-in encoder.
 #
 # Usage: ./build.sh            (needs: mingw-w64, nasm, meson, ninja, cmake, pkg-config, curl, xz)
 # Output:
@@ -56,6 +61,7 @@ fetch zlib "$ZLIB_URL" "$ZLIB_SHA256"
 fetch libwebp "$LIBWEBP_URL" "$LIBWEBP_SHA256"
 fetch dav1d "$DAV1D_URL" "$DAV1D_SHA256"
 fetch nv-codec-headers "$NVCODEC_URL" "$NVCODEC_SHA256"
+fetch amf "$AMF_URL" "$AMF_SHA256"
 fetch ffmpeg "$FFMPEG_URL" "$FFMPEG_SHA256"
 
 # --- zlib -------------------------------------------------------------
@@ -123,6 +129,11 @@ EOF
 # --- nv-codec-headers -------------------------------------------------
 make -C "$WORK/nv-codec-headers" PREFIX="$PREFIX" install
 
+# --- AMF headers ------------------------------------------------------
+# FFmpeg includes them as <AMF/core/Factory.h>
+install -d "$PREFIX/include"
+cp -r "$WORK/amf/AMF" "$PREFIX/include/"
+
 # --- FFmpeg -----------------------------------------------------------
 # --disable-autodetect: build in only what is listed here (nothing found by chance on the build machine).
 # Without --enable-gpl / --enable-version3 the result stays LGPL 2.1+; configure refuses GPL parts.
@@ -139,12 +150,17 @@ CONFIGURE_FLAGS=(
   --enable-libdav1d
   --enable-d3d11va --enable-dxva2
   --enable-ffnvcodec --enable-cuda --enable-cuvid --enable-nvdec
+  --enable-nvenc --enable-amf --enable-mediafoundation
   --extra-cflags="-I$PREFIX/include"
   --extra-ldflags="-L$PREFIX/lib -static"
 )
 (
   cd "$WORK/ffmpeg"
   ./configure "${CONFIGURE_FLAGS[@]}"
+  # stop here rather than ship a build without the encoders WhiteCanvas converts videos with
+  for enc in h264_mf h264_nvenc h264_amf aac; do
+    grep -q "ff_${enc}_encoder" libavcodec/codec_list.c || { echo "error: encoder $enc is not enabled" >&2; exit 1; }
+  done
   make -j"$JOBS"
   "$HOST-strip" ffmpeg.exe ffprobe.exe
   cp ffmpeg.exe ffprobe.exe "$DIST/"
@@ -157,12 +173,14 @@ cp "$WORK/dav1d/COPYING" "$DIST/licenses/dav1d-COPYING"
 cp "$WORK/zlib/LICENSE" "$DIST/licenses/zlib-LICENSE"
 # nv-codec-headers carries its MIT notice at the top of each header
 sed -n '1,/\*\//p' "$WORK/nv-codec-headers/include/ffnvcodec/dynlink_loader.h" > "$DIST/licenses/nv-codec-headers-LICENSE.txt"
+# the AMF headers carry their MIT notice at the top of each header too
+sed -n '1,/\*\//p' "$WORK/amf/AMF/core/Factory.h" > "$DIST/licenses/AMF-LICENSE.txt"
 
 {
   echo "FFmpeg $FFMPEG_VERSION for WhiteCanvas (Windows x64)"
   echo
   echo "License: GNU Lesser General Public License version 2.1 or later (see licenses/)."
-  echo "Built with: libwebp $LIBWEBP_VERSION, dav1d $DAV1D_VERSION, zlib $ZLIB_VERSION, nv-codec-headers $NVCODEC_VERSION"
+  echo "Built with: libwebp $LIBWEBP_VERSION, dav1d $DAV1D_VERSION, zlib $ZLIB_VERSION, nv-codec-headers $NVCODEC_VERSION, AMF headers $AMF_VERSION"
   echo
   echo "configure flags:"
   printf '  %s\n' "${CONFIGURE_FLAGS[@]}" | sed "s|$PREFIX|<prefix>|g"
