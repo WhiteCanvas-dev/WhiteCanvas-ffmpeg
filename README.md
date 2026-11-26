@@ -2,7 +2,7 @@
 
 The FFmpeg programs (`ffmpeg.exe` and `ffprobe.exe`) that [WhiteCanvas](https://github.com/WhiteCanvas-dev/WhiteCanvas) ships next to its own program, and the scripts that build them.
 
-WhiteCanvas runs these programs as separate processes to read video information, make thumbnails, and change containers. They are not part of WhiteCanvas and are not covered by WhiteCanvas's terms.
+WhiteCanvas runs these programs as separate processes to read video information, make thumbnails, change containers, and convert videos to MP4. They are not part of WhiteCanvas and are not covered by WhiteCanvas's terms.
 
 ## License
 
@@ -14,7 +14,10 @@ The programs are licensed under the **GNU Lesser General Public License version 
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | BSD-3-Clause | WebP output |
 | [dav1d](https://code.videolan.org/videolan/dav1d) | BSD-2-Clause | AV1 decoding |
 | [zlib](https://zlib.net/) | zlib License | Deflate data (PNG and others) |
-| [nv-codec-headers](https://github.com/FFmpeg/nv-codec-headers) | MIT | NVIDIA decoding (headers only) |
+| [nv-codec-headers](https://github.com/FFmpeg/nv-codec-headers) | MIT | NVIDIA decoding and encoding (headers only) |
+| [AMF headers](https://github.com/GPUOpen-LibrariesAndSDKs/AMF) | MIT | AMD encoding (headers only) |
+
+H.264 / HEVC encoding uses only what Windows or the GPU driver provides at run time: Media Foundation (`h264_mf`; part of Windows, and it uses the GPU's encoder when there is one), NVIDIA NVENC (`h264_nvenc`) and AMD AMF (`h264_amf`). x264 and x265 are GPL and are not built in. AAC uses FFmpeg's built-in encoder.
 
 The versions are in [`versions.env`](versions.env). The license texts are in the `licenses/` folder of each release.
 
